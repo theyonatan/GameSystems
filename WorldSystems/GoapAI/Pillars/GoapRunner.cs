@@ -72,13 +72,23 @@ public class GoapRunner
             _preActionReset();
 
             _currentGoal = _actionPlan.AgentGoal;
-            string planToPrint = string.Join("-> ", _actionPlan.Actions.Select(g => g.Name));
-            LogGoap($"GOAP: Goal: {_currentGoal.Name} with {_actionPlan.Actions.Count} actions in plan: {planToPrint}");
+            if (_logGoap)
+            {
+                string planToPrint = string.Join("-> ", _actionPlan.Actions.Select(g => g.Name));
+                LogGoap($"GOAP: Goal: {_currentGoal.Name} with {_actionPlan.Actions.Count} actions in plan: {planToPrint}");
+            }
             _currentAction = _actionPlan.Actions.Pop();
-            LogGoap($"GOAP: Popped action: {_currentAction.Name}");
+            if (_logGoap) LogGoap($"GOAP: Popped action: {_currentAction.Name}");
             if (_logGoap) LogPreconditions();
             // Verify all precondition effects are true
-            if (_currentAction.Preconditions.All(b => b.Evaluate()))
+            bool meetsPreconditions = true;
+            foreach (var belief in _currentAction.Preconditions)
+            {
+                if (belief.Evaluate()) continue;
+                meetsPreconditions = false;
+                break;
+            }
+            if (meetsPreconditions)
             {
                 _currentAction.Start();
             }
@@ -97,7 +107,7 @@ public class GoapRunner
 
         if (_currentAction.Complete)
         {
-            LogGoap($"GOAP: {_currentAction.Name} complete");
+            if (_logGoap) LogGoap($"GOAP: {_currentAction.Name} complete");
             _currentAction.Stop();
             _currentAction = null;
 

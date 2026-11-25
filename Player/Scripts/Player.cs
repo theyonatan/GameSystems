@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using Unity.Cinemachine;
 using UnityEngine;
 
@@ -26,22 +27,65 @@ public class Player : MonoBehaviour
         return GetComponent<CameraManager>().CurrentCinemachineComponent;
     }
 
-    public static Player GetPlayer(int playerId)
+    private static readonly HashSet<Player> LivePlayers = new();
+    private static bool scenePlayersSeeded;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetPlayerLookup()
     {
-        foreach (var player in FindObjectsByType<Player>(FindObjectsSortMode.InstanceID))
-            if (player.PlayerId == playerId)
-                return player;
-        
-        return FindFirstObjectByType<Player>();
+        LivePlayers.Clear();
+        scenePlayersSeeded = false;
     }
 
-    public static Player GetSelf()
+    public static Player GetPlayer(int playerId) =>
+        LookupPlayer(playerId, requireAuthority: false, fallBackToAnyPlayer: true);
+
+    public static Player GetSelf() =>
+        LookupPlayer(0, requireAuthority: true, fallBackToAnyPlayer: true);
+
+    // UI and other local-only presentation must not bind to the old non-owner fallback.
+    public static Player GetLocalOwner() =>
+        LookupPlayer(0, requireAuthority: true, fallBackToAnyPlayer: false);
+
+    private static Player LookupPlayer(int playerId, bool requireAuthority, bool fallBackToAnyPlayer)
     {
-        foreach (var player in FindObjectsByType<Player>(FindObjectsSortMode.InstanceID))
-            if (player.HasAuthority)
-                return player;
-        
-        return FindFirstObjectByType<Player>();
+        // Edit-time preview tools may inspect objects without a runtime lifecycle.
+        if (!Application.isPlaying)
+        {
+            foreach (var player in FindObjectsByType<Player>(FindObjectsSortMode.InstanceID))
+                if (requireAuthority ? player.HasAuthority : player.PlayerId == playerId) return player;
+            return fallBackToAnyPlayer ? FindFirstObjectByType<Player>() : null;
+        }
+
+        // Covers objects already alive when entering Play without a scene/domain reload.
+        if (!scenePlayersSeeded)
+        {
+            LivePlayers.UnionWith(FindObjectsByType<Player>(FindObjectsSortMode.None));
+            scenePlayersSeeded = true;
+        }
+
+        Player match = null, fallback = null;
+        int matchId = int.MaxValue, fallbackId = int.MaxValue;
+        foreach (var player in LivePlayers)
+        {
+            if (!player) continue;
+            var obj = player.gameObject;
+            if (!obj.activeInHierarchy || !obj.scene.IsValid() ||
+                ((player.hideFlags | obj.hideFlags) & HideFlags.DontSave) != 0) continue;
+            int id = player.GetInstanceID();
+            // Unity's old searches sorted by instance ID, not insertion order.
+            if (id < matchId && (requireAuthority ? player.HasAuthority : player.PlayerId == playerId))
+            {
+                matchId = id;
+                match = player;
+            }
+            if (fallBackToAnyPlayer && id < fallbackId)
+            {
+                fallbackId = id;
+                fallback = player;
+            }
+        }
+        return match ? match : fallback;
     }
 
     /// <summary>
@@ -176,6 +220,7 @@ public class Player : MonoBehaviour
     
     public void Awake()
     {
+        if (Application.isPlaying) LivePlayers.Add(this);
         _playerBehaviors = GetComponents<IPlayerBehavior>();
         
         if (!HasAuthority || !PlayerEnabled)
@@ -234,10 +279,15 @@ public class Player : MonoBehaviour
     
     public void OnDestroy()
     {
-        if (!HasAuthority || !PlayerEnabled)
-            return;
-        
-        foreach (var behavior in _playerBehaviors)
-            behavior.OnDestroyPlayer();
+        try
+        {
+            if (!HasAuthority || !PlayerEnabled) return;
+            foreach (var behavior in _playerBehaviors)
+                behavior.OnDestroyPlayer();
+        }
+        finally
+        {
+            LivePlayers.Remove(this);
+        }
     }
 }

@@ -21,6 +21,7 @@ public class Sensor : MonoBehaviour
     public GameObject Target => _target;
     public bool IsTargetInRange => _targetValidator != null ? IsValidTarget(_target) : TargetPosition != Vector3.zero;
     private Func<GameObject, bool> _targetValidator;
+    private Predicate<GameObject> _invalidTarget, _invalidFallbackTarget;
 
     // Opt-in: existing sensors keep their legacy policy unless their agent configures one.
     public void ConfigureValidatedRange(float worldRadius, Func<GameObject, bool> validator)
@@ -44,7 +45,8 @@ public class Sensor : MonoBehaviour
     public void RefreshTargets()
     {
         if (_targetValidator == null) { UpdateTargetPosition(_target.OrNull()); return; }
-        _targetsInRange.RemoveWhere(target => !IsValidTarget(target));
+        if (ReferenceEquals(_target, null) && _targetsInRange.Count == 0) return;
+        if (_targetsInRange.Count != 0) _targetsInRange.RemoveWhere(_invalidTarget ??= target => !IsValidTarget(target));
         var next = IsValidTarget(_target) ? _target : GetFallbackTarget();
         if (next != _target) UpdateTargetPosition(next);
     }
@@ -60,6 +62,13 @@ public class Sensor : MonoBehaviour
         _detectionRange.isTrigger = true;
         _detectionRange.radius = detectionRadius;
         transform.localScale = Vector3.one;
+    }
+
+    // A Player-only sensor does not use terrain trigger events. Layer overrides leave its scene queries intact.
+    public void ExcludeTerrainTriggerContacts(int terrainMask)
+    {
+        if (detectionTag == "Player" && _detectionRange && _detectionRange.isTrigger)
+            _detectionRange.excludeLayers = _detectionRange.excludeLayers.value | terrainMask;
     }
 
     private void Start()
@@ -126,7 +135,7 @@ public class Sensor : MonoBehaviour
     
     private GameObject GetFallbackTarget()
     {
-        _targetsInRange.RemoveWhere(target => !target || _targetValidator != null && !IsValidTarget(target));
+        if (_targetsInRange.Count != 0) _targetsInRange.RemoveWhere(_invalidFallbackTarget ??= target => !target || _targetValidator != null && !IsValidTarget(target));
 
         foreach (GameObject target in _targetsInRange)
             return target;

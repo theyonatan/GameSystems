@@ -21,6 +21,16 @@ public class BeliefFactory
             .Build());
     }
     
+    // Opt in only for read-only conditions whose value cannot change
+    // during the synchronous graph search. Action start still reads live state.
+    public void AddPlanningSnapshotBelief(string key, Func<bool> condition)
+    {
+        beliefs.Add(key, new AgentBelief.Builder(key)
+            .WithCondition(condition)
+            .ReuseDuringPlanning()
+            .Build());
+    }
+
     public void AddFalseBelief(string key, Func<bool> condition)
     {
         beliefs.Add(key, new AgentBelief.Builder(key)
@@ -97,6 +107,7 @@ public class AgentBelief
     }
 
     public bool Evaluate() => condition();
+    internal bool CacheDuringPlanning { get; private set; }
 
     public class Builder
     {
@@ -116,6 +127,12 @@ public class AgentBelief
         public Builder WithLocation(Func<Vector3> observedLocation)
         {
             belief.observedLocation = observedLocation;
+            return this;
+        }
+
+        internal Builder ReuseDuringPlanning()
+        {
+            belief.CacheDuringPlanning = true;
             return this;
         }
 
