@@ -1,0 +1,8 @@
+{
+    "name": "GameSystems.Replay.Viewer",
+    "rootNamespace": "GameSystems.Replay",
+    "references": [
+        "GameSystems.Replay",
+        "Unity.InputSystem"
+    ]
+}

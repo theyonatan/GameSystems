@@ -13,6 +13,8 @@ namespace GameSystems.Audio
         public AudioPlaybackBackend Backend;
         public static AudioService Instance { get; private set; }
         public event Action<string> CuePlayed;
+        /// Raised once a voice actually starts, with the variation and pitch chosen by the backend.
+        public event Action<AudioCue, AudioClip, Vector3, float> VoiceStarted;
         public int PlaybackCount { get; private set; }
         public int ActiveVoiceCount => _voices.Count;
         public string CurrentMusicKey => _music != null && _music.IsValid ? _music.Key : null;
@@ -108,6 +110,7 @@ namespace GameSystems.Audio
             _voices.Add(handle);
             PlaybackCount++;
             CuePlayed?.Invoke(cue.Key);
+            VoiceStarted?.Invoke(cue, clip, position, source.pitch);
             return handle;
         }
 
