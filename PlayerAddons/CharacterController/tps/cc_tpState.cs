@@ -8,6 +8,7 @@ public class cc_tpState : MovementState
     /// <summary>Accepted takeoff, after grounded/input checks; presentation only.</summary>
     public static event Action<Player> Jumped;
     public static event Action<Player> Landed;
+    public static event Action<Player> UnhandledAirJumpPressed;
     [Header("Definition")]
     public override MovementComponentType ComponentType => MovementComponentType.CharacterController;
     [SerializeField] public const string StateName = "cc ThirdPerson";
@@ -355,14 +356,17 @@ public class cc_tpState : MovementState
 
         // Only a fresh airborne press can spend a charge. Hook's pre-jump consumer
         // retains priority, and holding the first jump cannot trigger the second.
-        if (!IsGrounded && _jumpPressed && CanMove && Director.CanJump && _airJump != null &&
-            _airJump.TryAirJump(-gravity * gravityScale, out float airJumpVelocity))
+        if (!IsGrounded && _jumpPressed && CanMove && Director.CanJump)
         {
-            _verticalVelocity = airJumpVelocity;
-            _airJumpRiseLimit = airJumpVelocity;
-            _retainTraversalMomentum = false;
-            _animator.Play("Jump");
-            Jumped?.Invoke(_player);
+            if (_airJump != null && _airJump.TryAirJump(-gravity * gravityScale, out float airJumpVelocity))
+            {
+                _verticalVelocity = airJumpVelocity;
+                _airJumpRiseLimit = airJumpVelocity;
+                _retainTraversalMomentum = false;
+                _animator.Play("Jump");
+                Jumped?.Invoke(_player);
+            }
+            else UnhandledAirJumpPressed?.Invoke(_player);
         }
 
         // new velocity, clamp if reached max
