@@ -16,6 +16,7 @@ public class CameraManager : MonoBehaviour, IPlayerBehavior
     // States
     [SerializeReference]
     private CameraState _currentState;
+    public CameraState CurrentState => _currentState;
     public CameraState StartingState = null;
 
     // GameObjects:

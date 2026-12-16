@@ -125,6 +125,16 @@ public class TP_CameraState : CameraState
     // -------------------------------
     // State Functions
     // -------------------------------
+    // A scene may compose the opening shot once, before the player starts looking.
+    // Never replace camera input that arrived while the scene was loading.
+    public void FrameOpeningView(float yaw, float pitch)
+    {
+        if (Mathf.Abs(_xRotation) > .2f || Mathf.Abs(_yRotation) > .2f)
+            return;
+        _xRotation = Mathf.Clamp(pitch, -_minYClamp, _maxYClamp);
+        _yRotation = yaw;
+    }
+
     private void CameraUpdate()
     {
         if (!_updatedThisFrameThroughArrows)
