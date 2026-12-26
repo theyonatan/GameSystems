@@ -9,6 +9,7 @@ public class cc_ExtensionKnockback : MonoBehaviour, Knockbackable, IPlayerBehavi
 
     private CharacterController cc;
     private Vector3 impact = Vector3.zero;
+    public bool IsKnockedBack => impact.magnitude > minImpactMagnitude;
     public void ClearImpact() => impact = Vector3.zero;
     public float LastImpactTime { get; private set; } = float.NegativeInfinity;
     
@@ -24,16 +25,13 @@ public class cc_ExtensionKnockback : MonoBehaviour, Knockbackable, IPlayerBehavi
         if (!cc) return;
         
         // Apply injected motion (same way cc_fpState does)
-        if (impact.magnitude > minImpactMagnitude)
+        if (IsKnockedBack)
             cc.Move(impact * Time.deltaTime);
-
-        // Smooth decay
-        impact = Vector3.Lerp(
-            impact,
-            Vector3.zero,
-            impactDecay * Time.deltaTime
-        );
+        DecayImpact();
     }
+
+    // A non-controlling replica can track the same impulse without moving its controller.
+    public void DecayImpact() => impact = Vector3.Lerp(impact, Vector3.zero, impactDecay * Time.deltaTime);
 
     /// <summary>
     /// Launch up works with any CC
@@ -42,6 +40,13 @@ public class cc_ExtensionKnockback : MonoBehaviour, Knockbackable, IPlayerBehavi
     /// <param name="kncokbackForce">how strong up to push notice the mass I recommend using 3 with Decay 5</param>
     /// <param name="launchAngle">angle from front (0) to upward straight (1) I think front is 0 but not 100%</param>
     public void ApplyKnockback(Vector3 attackingPosition, float kncokbackForce = 0f, float launchAngle = 0f)
+    {
+        if (kncokbackForce > 0f) LastImpactTime = Time.time;
+        AccumulateImpact(attackingPosition, kncokbackForce, launchAngle);
+        Debug.Log("Took Knockback!");
+    }
+
+    public void AccumulateImpact(Vector3 attackingPosition, float force, float launchAngle)
     {
         // Direction away from attacker
         Vector3 dir = transform.position - attackingPosition;
@@ -54,14 +59,6 @@ public class cc_ExtensionKnockback : MonoBehaviour, Knockbackable, IPlayerBehavi
 
         dir.y = launchAngle;
 
-        AddImpact(dir, kncokbackForce);
-
-        Debug.Log("Took Knockback!");
-    }
-    
-    private void AddImpact(Vector3 dir, float force)
-    {
-        if (force > 0f) LastImpactTime = Time.time;
         dir.Normalize();
 
         if (dir.y < 0)

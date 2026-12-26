@@ -317,6 +317,22 @@ public class cc_tpState : MovementState
         characterOrientation.rotation = targetRot;
     }
 
+    // A running controller can outpace its downward bias for a few frames on
+    // a slope. Continue just the gait while the same walkable descent is within
+    // one step of the boots. Jump, gravity and landing still use actual contacts.
+    private bool ContinuingDownhill()
+    {
+        if (!CanMove || _retainTraversalMomentum || _verticalVelocity >= 0f ||
+            HorizontalSpeed < .2f || _animator.GetBool("Falling")) return false;
+
+        Vector3 travel = new(ResolvedVelocity.x, 0f, ResolvedVelocity.z);
+        Vector3 feet = cc.bounds.center - Vector3.up * cc.bounds.extents.y;
+        if (!Physics.Raycast(feet + Vector3.up * .3f, Vector3.down, out var hit, .56f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return false;
+        return hit.normal.y >= Mathf.Cos(cc.slopeLimit * Mathf.Deg2Rad) &&
+               (hit.distance < .38f || Vector3.Dot(hit.normal, travel.normalized) > .1f);
+    }
+
     private void HandleJumpAndGravity()
     {
         if (_traversal != null && _traversal.TryUpdateVerticalVelocity(
@@ -344,7 +360,7 @@ public class cc_tpState : MovementState
             _animator.SetBool("Falling", false);
         }
         else
-            _animator.SetBool("Falling", true);
+            _animator.SetBool("Falling", !ContinuingDownhill());
         
         // jump
         if (IsGrounded && _holdingJump && CanMove)
