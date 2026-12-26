@@ -96,7 +96,7 @@ public sealed class NetworkAnimationRelay : NetworkBehaviour
         }
 
         if (fixedTime)
-            visualAnimator.CrossFadeInFixedTime(stateHash, Mathf.Max(0f, crossfade), layer);
+            _animationsManager.CrossFadeFixed(visualAnimator, stateHash, Mathf.Max(0f, crossfade), layer);
         else
             visualAnimator.CrossFade(stateHash, Mathf.Max(0f, crossfade), layer);
     }

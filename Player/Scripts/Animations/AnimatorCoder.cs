@@ -26,6 +26,21 @@ namespace SHG.AnimatorCoder
         public event Action<int, int, float, bool> AnimationTransitionPlayed;
         
         private Animator _animator;
+        private readonly HashSet<int> _sampleFromZero = new();
+
+        public void SampleEntryFrame(params string[] states)
+        {
+            foreach (string state in states) _sampleFromZero.Add(Animator.StringToHash(state));
+        }
+
+        public void CrossFadeFixed(Animator actor, int hash, float duration, int layer)
+        {
+            // Unity advances the blend on the first evaluation while the incoming
+            // clip is still at time zero. Match both clocks for contact animations.
+            float entry = duration > 0f && _sampleFromZero.Contains(hash)
+                ? -Mathf.Min(1f, Time.deltaTime / duration) : 0f;
+            actor.CrossFadeInFixedTime(hash, duration, layer, 0f, entry);
+        }
 
         protected Dictionary<string, AnimationData> Animations; // all available animations for the current animator controller
         protected SerializedDictionary<string, bool> Parameters; // code animator params to control animation flow
@@ -180,7 +195,7 @@ namespace SHG.AnimatorCoder
                 customCrossfade = animationToPlay.EntryCrossfade;
             var resolvedAnimation = Animations[_currentAnimation[layer]];
             if (resolvedAnimation.UseFixedTimeCrossfade)
-                _animator.CrossFadeInFixedTime(resolvedAnimation.Hash, customCrossfade, layer);
+                CrossFadeFixed(_animator, resolvedAnimation.Hash, customCrossfade, layer);
             else
                 _animator.CrossFade(resolvedAnimation.Hash, customCrossfade, layer);
             AnimationPlayed?.Invoke(resolvedAnimation.Hash, layer, customCrossfade);

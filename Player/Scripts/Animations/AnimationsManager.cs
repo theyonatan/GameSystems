@@ -74,6 +74,31 @@ public class AnimationsManager : AnimatorCoder, IPlayerBehavior
         EntryAnimation();
     }
     
+    // Visual state is also evaluated on observers, whose input brain is inactive.
+    public static AnimatorStateInfo ActiveState(Animator animator, int layer) =>
+        animator.IsInTransition(layer) ? animator.GetNextAnimatorStateInfo(layer) :
+        animator.GetCurrentAnimatorStateInfo(layer);
+
+    public static void SetMotionParameter(Animator animator, string key, float value) =>
+        animator.SetFloat(key, value);
+
+    public static void FadeLayer(Animator animator, int layer, float target, float seconds = 0f)
+    {
+        float weight = animator.GetLayerWeight(layer);
+        if (weight == target) return;
+        animator.SetLayerWeight(layer, seconds > 0f
+            ? Mathf.MoveTowards(weight, target, Time.deltaTime / seconds) : target);
+    }
+
+    public static void RestartLayer(Animator animator, string state, int layer) =>
+        animator.Play(state, layer, 0f);
+
+    public static void PlayOverlay(Animator animator, string state, int layer, float transition, float fadeIn = 0f)
+    {
+        FadeLayer(animator, layer, 1f, fadeIn);
+        animator.CrossFade(Animator.StringToHash(state), transition, layer, 0f);
+    }
+
     public void PlayDefaultAnimation()
     {
         EntryAnimation();
