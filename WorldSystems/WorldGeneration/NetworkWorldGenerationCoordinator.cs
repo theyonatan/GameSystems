@@ -1473,7 +1473,9 @@ public sealed class NetworkWorldGenerationCoordinator : NetworkBehaviour
 
     private IEnumerator GenerateV3World()
     {
-        WorldSeed = CreateSeed();
+        WorldSeed = Above.GridV3.SkyCampaign.FromLobby &&
+            Above.GridV3.V3SkyProgression.IsV3Scene(gameObject.scene.name)
+            ? Above.GridV3.SkyCampaign.DepartureSeed : CreateSeed();
         try {
             V3Backend.BuildServer(WorldSeed, root => _spawnedWorldRoots.Add(root));
             WorldHash = unchecked((int)Above.GridV3.V3WorldBuilder.StableHash(V3Backend.WorldHash));
