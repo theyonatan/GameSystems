@@ -131,8 +131,20 @@ public class TP_CameraState : CameraState
     {
         if (Mathf.Abs(_xRotation) > .2f || Mathf.Abs(_yRotation) > .2f)
             return;
+        SetViewAngles(yaw, pitch);
+    }
+
+    private void SetViewAngles(float yaw, float pitch)
+    {
         _xRotation = Mathf.Clamp(pitch, -_minYClamp, _maxYClamp);
         _yRotation = yaw;
+    }
+
+    // An explicit teleport can choose a fresh sightline after the opening frame.
+    public void FrameView(float yaw, float pitch)
+    {
+        SetViewAngles(yaw, pitch);
+        if (_cameraOrientation) _cameraOrientation.rotation = Quaternion.Euler(_xRotation, _yRotation, 0f);
     }
 
     private void CameraUpdate()
