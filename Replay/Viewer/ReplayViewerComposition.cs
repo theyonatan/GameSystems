@@ -123,12 +123,16 @@ namespace GameSystems.Replay
                     }
                     return;
                 }
-                float time = (float)(PlaybackStart + (double)frame / ReplayMovieWriter.Fps);
-                ApplyTime(time);
+                float time = playhead;
                 if (frame == 0) BeginAudio(time);
                 else (adapter as IReplayViewerEffects)?.Advance(lastExportTime, time);
                 lastExportTime = time;
                 composing.WriteFrame();
+                // Compose primes frame zero. Prepare each subsequent pose before Unity
+                // updates GPU-driven meshes in PostLateUpdate, so rigid gear and skins
+                // reach the same frame when the next camera request is submitted.
+                if (composing.Written < composing.Frames)
+                    ApplyTime((float)(PlaybackStart + (double)composing.Written / ReplayMovieWriter.Fps));
             }
             catch (Exception ex) { FinishComposition(ex); }
         }

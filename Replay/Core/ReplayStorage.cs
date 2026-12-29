@@ -9,7 +9,18 @@ namespace GameSystems.Replay
 {
     public static class ReplayStorage
     {
-        public static string DirectoryPath => Path.Combine(Application.persistentDataPath, "Replays");
+        public static string DirectoryPath
+        {
+            get
+            {
+#if UNITY_EDITOR
+                // Isolate disposable capture checks from the player's rolling history.
+                string scratch = UnityEditor.SessionState.GetString("GameSystems.Replay.ScratchPath", "");
+                if (!string.IsNullOrEmpty(scratch)) return scratch;
+#endif
+                return Path.Combine(Application.persistentDataPath, "Replays");
+            }
+        }
         internal static string AutomaticDirectory => Path.Combine(DirectoryPath, "Automatic");
         private static readonly object retentionLock = new();
 
